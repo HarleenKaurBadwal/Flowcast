@@ -7,7 +7,14 @@ from config import settings
 from database.connection import get_db
 from database.models import Transaction
 from mock_data.generator import seed_api_usage, seed_transactions
-from schemas import MockLoadRequest, TransactionOut, SpendingBreakdownOut, CashFlowCalendarOut
+from schemas import (
+    MockLoadRequest,
+    TransactionOut,
+    SpendingBreakdownOut,
+    CashFlowCalendarOut,
+    UpcomingCashEventsOut,
+)
+from services.recurring_events import get_upcoming_cash_events
 from services.transaction_analytics import get_cash_flow_calendar, get_spending_breakdown
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -79,3 +86,13 @@ def cash_flow_calendar(
 ):
     account_id = account_id or settings.default_account_id
     return CashFlowCalendarOut(**get_cash_flow_calendar(db, account_id, year, month))
+
+
+@router.get("/analytics/upcoming-events", response_model=UpcomingCashEventsOut)
+def upcoming_cash_events(
+    account_id: str = Query(default=None),
+    days: int = Query(default=90, ge=14, le=180),
+    db: Session = Depends(get_db),
+):
+    account_id = account_id or settings.default_account_id
+    return UpcomingCashEventsOut(**get_upcoming_cash_events(db, account_id, days))

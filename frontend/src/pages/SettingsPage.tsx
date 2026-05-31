@@ -1,0 +1,213 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, PlaidStatus } from "../api/client";
+import { useToast } from "../components/Toast";
+import { clearBankConnection, getBankMeta } from "../lib/onboardingStorage";
+import { tryDemo } from "../lib/tryDemo";
+import {
+  clearSavedScenarios,
+  clearSetupComplete,
+  getAlertThreshold,
+  getDigestEmail,
+  isDemoMode,
+  isDigestEnabled,
+  isSetupComplete,
+  setAlertThreshold,
+  setDigestEmail,
+  setDigestEnabled,
+} from "../lib/userSettings";
+
+export function SettingsPage() {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [plaidStatus, setPlaidStatus] = useState<PlaidStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [resetting, setResetting] = useState(false);
+
+  const [thresholdInput, setThresholdInput] = useState(String(getAlertThreshold()));
+  const [emailInput, setEmailInput] = useState(getDigestEmail());
+  const [digestOn, setDigestOn] = useState(isDigestEnabled());
+
+  const bankMeta = getBankMeta();
+
+  useEffect(() => {
+    api
+      .getPlaidStatus()
+      .then(setPlaidStatus)
+      .finally(() => setLoading(false));
+  }, []);
+
+  const saveThreshold = () => {
+    const value = Number(thresholdInput);
+    if (!Number.isFinite(value) || value <= 0) return;
+    setAlertThreshold(value);
+    showToast(`Alert threshold set to $${value.toLocaleString()}`, "success");
+  };
+
+  const saveDigest = () => {
+    setDigestEmail(emailInput.trim());
+    setDigestEnabled(digestOn);
+    showToast(
+      digestOn ? "Weekly digest enabled (preview mode)" : "Weekly digest disabled",
+      "info"
+    );
+  };
+
+  const handleResetDemo = async () => {
+    setResetting(true);
+    try {
+      await tryDemo();
+      showToast("Demo data refreshed", "success");
+      navigate("/dashboard", { replace: true });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Reset failed", "info");
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleRestartOnboarding = () => {
+    clearSetupComplete();
+    clearBankConnection();
+    clearSavedScenarios();
+    navigate("/onboarding", { replace: true, state: { fresh: true } });
+  };
+
+  return (
+    <>
+      <header className="page-header">
+        <h1>Settings</h1>
+        <p>Manage your bank connection, alerts, and demo preferences.</p>
+      </header>
+
+      <div className="settings-grid">
+        <section className="card settings-section">
+          <h3>Bank connection</h3>
+          {loading ? (
+            <p style={{ color: "var(--text-muted)" }}>Loading status…</p>
+          ) : plaidStatus?.linked ? (
+            <>
+              <p className="settings-status settings-status--ok">
+                Connected to{" "}
+                <strong>
+                  {plaidStatus.institution_name ??
+                    plaidStatus.bank_name ??
+                    bankMeta?.institutionName ??
+                    "Your bank"}
+                </strong>
+                {plaidStatus.is_demo && " (demo)"}
+              </p>
+              {bankMeta?.accountType && (
+                <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", margin: "0.25rem 0 0" }}>
+                  {bankMeta.accountType}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="settings-status settings-status--warn">No bank connected</p>
+          )}
+          <div className="settings-actions">
+            <Link to="/onboarding/connect" className="btn btn-primary">
+              {plaidStatus?.linked ? "Reconnect bank" : "Connect bank"}
+            </Link>
+            {isDemoMode() && (
+              <span className="settings-badge">Demo mode</span>
+            )}
+          </div>
+        </section>
+
+        <section className="card settings-section">
+          <h3>Alert threshold</h3>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            Get warned when your projected balance drops below this amount.
+          </p>
+          <div className="threshold-input-row">
+            <span>$</span>
+            <input
+              type="number"
+              min={100}
+              step={100}
+              value={thresholdInput}
+              onChange={(e) => setThresholdInput(e.target.value)}
+            />
+            <button type="button" className="btn btn-primary btn-sm" onClick={saveThreshold}>
+              Save
+            </button>
+          </div>
+        </section>
+
+        <section className="card settings-section">
+          <h3>Weekly email digest</h3>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            Monday morning summary — balance, runway, and upcoming risks.
+          </p>
+          <div className="digest-settings">
+            <label className="digest-toggle">
+              <input
+                type="checkbox"
+                checked={digestOn}
+                onChange={(e) => setDigestOn(e.target.checked)}
+              />
+              Send weekly digest
+            </label>
+            <input
+              type="email"
+              placeholder="you@business.com"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              disabled={!digestOn}
+            />
+            <button type="button" className="btn btn-sm" onClick={saveDigest}>
+              Save
+            </button>
+          </div>
+          <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", margin: "0.75rem 0 0" }}>
+            Preview available on{" "}
+            <Link to="/alerts" style={{ color: "var(--accent)" }}>
+              Alerts & Insights
+            </Link>
+            . Email delivery requires SendGrid.
+          </p>
+        </section>
+
+        <section className="card settings-section">
+          <h3>Account status</h3>
+          <ul className="settings-status-list">
+            <li>
+              Setup complete:{" "}
+              <strong>{isSetupComplete() ? "Yes" : "No"}</strong>
+            </li>
+            <li>
+              Mode:{" "}
+              <strong>{isDemoMode() ? "Demo (sample data)" : "Connected"}</strong>
+            </li>
+            <li>
+              Transactions synced:{" "}
+              <strong>{plaidStatus?.transaction_count ?? 0}</strong>
+            </li>
+          </ul>
+        </section>
+
+        <section className="card settings-section settings-section--danger">
+          <h3>Reset &amp; restart</h3>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            Refresh demo data or go through onboarding again to connect a different bank.
+          </p>
+          <div className="settings-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={handleResetDemo}
+              disabled={resetting}
+            >
+              {resetting ? "Refreshing…" : "Refresh demo data"}
+            </button>
+            <button type="button" className="btn btn-danger" onClick={handleRestartOnboarding}>
+              Restart onboarding
+            </button>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}

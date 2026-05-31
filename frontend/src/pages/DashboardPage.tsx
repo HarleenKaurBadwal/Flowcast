@@ -6,17 +6,20 @@ import {
   AlertsResponse,
   SpendingBreakdown,
   CashFlowCalendarResponse,
+  UpcomingCashEvents,
 } from "../api/client";
 import { StatCard } from "../components/StatCard";
 import { RiskBadge } from "../components/RiskBadge";
 import { Loading } from "../components/Loading";
 import { EmptyState } from "../components/EmptyState";
 import { RunwayCounter } from "../components/RunwayCounter";
+import { CashEventsTimeline } from "../components/CashEventsTimeline";
 import { ForecastChart } from "../charts/ForecastChart";
 import { SpendingBreakdownChart } from "../charts/SpendingBreakdownChart";
 import { CashFlowCalendar } from "../charts/CashFlowCalendar";
 import { useToast } from "../components/Toast";
 import { downloadCsv } from "../lib/exportCsv";
+import { downloadCashFlowSummaryPdf } from "../lib/exportPdf";
 import { getAlertThreshold } from "../lib/userSettings";
 import { isDemoMode } from "../lib/userSettings";
 
@@ -27,6 +30,7 @@ export function DashboardPage() {
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const [spending, setSpending] = useState<SpendingBreakdown | null>(null);
   const [calendar, setCalendar] = useState<CashFlowCalendarResponse | null>(null);
+  const [upcoming, setUpcoming] = useState<UpcomingCashEvents | null>(null);
   const [apiCost, setApiCost] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,13 +58,15 @@ export function DashboardPage() {
       api.getAlerts(undefined, t),
       api.getSpendingBreakdown(),
       api.getCashFlowCalendar(undefined, calYear, calMonth),
+      api.getUpcomingCashEvents(),
       api.getApiCostSummary(),
     ])
-      .then(([f, a, s, c, cost]) => {
+      .then(([f, a, s, c, u, cost]) => {
         setForecast(f);
         setAlerts(a);
         setSpending(s);
         setCalendar(c);
+        setUpcoming(u);
         setApiCost(cost.total_cost_usd);
       })
       .catch((e) => setError(e.message))
@@ -80,6 +86,11 @@ export function DashboardPage() {
       ["date", "balance", "lower", "upper", "net_flow"],
       forecast.forecast.map((p) => [p.date, p.balance, p.lower, p.upper, p.net_flow])
     );
+  };
+
+  const exportPdf = () => {
+    if (!forecast || !alerts) return;
+    downloadCashFlowSummaryPdf({ forecast, alerts, upcoming });
   };
 
   if (loading) return <Loading message="Loading dashboard…" />;
@@ -126,9 +137,14 @@ export function DashboardPage() {
           <h1>Dashboard</h1>
           <p>Your financial pulse — balance, runway, and risk at a glance.</p>
         </div>
-        <button type="button" className="btn" onClick={exportForecast}>
-          Export CSV
-        </button>
+        <div className="page-header-actions">
+          <button type="button" className="btn" onClick={exportForecast}>
+            Export CSV
+          </button>
+          <button type="button" className="btn btn-primary" onClick={exportPdf}>
+            Download PDF
+          </button>
+        </div>
       </header>
 
       <RunwayCounter days={forecast.projected_runway_days} variant={runwayVariant} />
@@ -186,6 +202,22 @@ export function DashboardPage() {
             <p style={{ color: "var(--text-muted)" }}>Loading calendar…</p>
           )}
         </div>
+      </div>
+
+      <div className="card" style={{ marginBottom: "1.5rem" }}>
+        <h3 style={{ marginTop: 0 }}>Upcoming cash events</h3>
+        <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginTop: 0 }}>
+          Recurring income and expenses projected from your transaction history.
+        </p>
+        {upcoming ? (
+          <CashEventsTimeline
+            events={upcoming.events}
+            horizonDays={upcoming.horizon_days}
+            netProjected={upcoming.net_projected}
+          />
+        ) : (
+          <p style={{ color: "var(--text-muted)" }}>Loading events…</p>
+        )}
       </div>
 
       <div className="card-grid cols-2">

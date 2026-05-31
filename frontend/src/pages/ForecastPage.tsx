@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, Forecast, AlertsResponse, Transaction } from "../api/client";
 import { StatCard } from "../components/StatCard";
 import { RiskBadge } from "../components/RiskBadge";
 import { Loading } from "../components/Loading";
 import { EmptyState } from "../components/EmptyState";
-import { ForecastChart } from "../charts/ForecastChart";
+import { ForecastChart, type ForecastOverlay } from "../charts/ForecastChart";
 import { downloadCsv } from "../lib/exportCsv";
 import {
   applyWhatIfScenarios,
@@ -12,15 +13,28 @@ import {
   WHAT_IF_PRESETS,
   type WhatIfScenario,
 } from "../lib/forecastWhatIf";
-import { getAlertThreshold } from "../lib/userSettings";
+import {
+  deleteScenarioSet,
+  getAlertThreshold,
+  getSavedScenarioSets,
+  saveScenarioSet,
+  type SavedScenarioSet,
+} from "../lib/userSettings";
+import { useToast } from "../components/Toast";
+
+const OVERLAY_COLORS = ["#f87171", "#34d399", "#a78bfa", "#fb923c", "#38bdf8"];
 
 export function ForecastPage() {
+  const { showToast } = useToast();
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"full" | "recurring">("full");
   const [scenarios, setScenarios] = useState<WhatIfScenario[]>([]);
+  const [savedSets, setSavedSets] = useState<SavedScenarioSet[]>(getSavedScenarioSets());
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [saveName, setSaveName] = useState("");
   const [customLabel, setCustomLabel] = useState("");
   const [customAmount, setCustomAmount] = useState("");
 
@@ -50,13 +64,12 @@ export function ForecastPage() {
 
   const fullBurn30 = forecast?.expenses_30d ?? 0;
 
-  const displayForecast = useMemo(() => {
+  const baseForecast = useMemo(() => {
     if (!forecast) return [];
     let points = forecast.forecast;
     if (viewMode === "recurring" && fullBurn30 > 0) {
       const ratio = recurringBurn30 / fullBurn30;
-      const dailyAdj =
-        (forecast.expenses_30d - recurringBurn30) / 30;
+      const dailyAdj = (forecast.expenses_30d - recurringBurn30) / 30;
       let cumulative = 0;
       points = forecast.forecast.map((p, i) => {
         if (i === 0) return p;
@@ -65,14 +78,31 @@ export function ForecastPage() {
         return { ...p, balance, net_flow: p.net_flow + dailyAdj * 0.3 };
       });
     }
-    return applyWhatIfScenarios(points, scenarios);
-  }, [forecast, viewMode, recurringBurn30, fullBurn30, scenarios]);
+    return points;
+  }, [forecast, viewMode, recurringBurn30, fullBurn30]);
+
+  const displayForecast = useMemo(
+    () => applyWhatIfScenarios(baseForecast, scenarios),
+    [baseForecast, scenarios]
+  );
+
+  const chartOverlays = useMemo((): ForecastOverlay[] => {
+    return compareIds
+      .map((id, idx) => {
+        const set = savedSets.find((s) => s.id === id);
+        if (!set) return null;
+        return {
+          label: set.name,
+          data: applyWhatIfScenarios(baseForecast, set.scenarios),
+          color: OVERLAY_COLORS[idx % OVERLAY_COLORS.length],
+          dashed: true,
+        };
+      })
+      .filter(Boolean) as ForecastOverlay[];
+  }, [compareIds, savedSets, baseForecast]);
 
   const addPreset = (preset: (typeof WHAT_IF_PRESETS)[0]) => {
-    setScenarios((prev) => [
-      ...prev,
-      { ...preset, id: `${Date.now()}-${prev.length}` },
-    ]);
+    setScenarios((prev) => [...prev, { ...preset, id: `${Date.now()}-${prev.length}` }]);
   };
 
   const addCustom = () => {
@@ -80,14 +110,35 @@ export function ForecastPage() {
     if (!customLabel.trim() || !Number.isFinite(amount) || amount === 0) return;
     setScenarios((prev) => [
       ...prev,
-      {
-        id: `${Date.now()}`,
-        label: customLabel.trim(),
-        monthlyImpact: amount,
-      },
+      { id: `${Date.now()}`, label: customLabel.trim(), monthlyImpact: amount },
     ]);
     setCustomLabel("");
     setCustomAmount("");
+  };
+
+  const handleSaveSet = () => {
+    if (!saveName.trim() || scenarios.length === 0) return;
+    const saved = saveScenarioSet(saveName.trim(), scenarios);
+    setSavedSets(getSavedScenarioSets());
+    setSaveName("");
+    showToast(`Saved scenario "${saved.name}"`, "success");
+  };
+
+  const handleLoadSet = (set: SavedScenarioSet) => {
+    setScenarios(set.scenarios.map((s) => ({ ...s })));
+    showToast(`Loaded "${set.name}"`, "info");
+  };
+
+  const toggleCompare = (id: string) => {
+    setCompareIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].slice(0, 5)
+    );
+  };
+
+  const handleDeleteSet = (id: string) => {
+    deleteScenarioSet(id);
+    setSavedSets(getSavedScenarioSets());
+    setCompareIds((prev) => prev.filter((x) => x !== id));
   };
 
   if (loading) return <Loading message="Generating forecast…" />;
@@ -181,13 +232,22 @@ export function ForecastPage() {
       </div>
 
       <div className="card" style={{ marginBottom: "1.5rem" }}>
-        <ForecastChart data={displayForecast} threshold={alerts.threshold} />
+        <ForecastChart
+          data={displayForecast}
+          threshold={alerts.threshold}
+          overlays={chartOverlays}
+        />
+        {compareIds.length > 0 && (
+          <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: 0 }}>
+            Dashed lines = saved scenarios overlaid on base forecast
+          </p>
+        )}
       </div>
 
       <div className="card" style={{ marginBottom: "1.5rem" }}>
         <h3 style={{ marginTop: 0 }}>What-if scenarios</h3>
         <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
-          Add a hypothetical change — the forecast chart updates instantly.
+          Add a hypothetical change — the forecast chart updates instantly. Save sets to compare later.
         </p>
         <div className="what-if-presets">
           {WHAT_IF_PRESETS.map((p) => (
@@ -214,30 +274,83 @@ export function ForecastPage() {
           </button>
         </div>
         {scenarios.length > 0 && (
-          <ul className="what-if-list">
-            {scenarios.map((s) => (
-              <li key={s.id}>
-                <span>
-                  {s.label}{" "}
-                  <em>({s.monthlyImpact >= 0 ? "+" : ""}${s.monthlyImpact.toLocaleString()}/mo)</em>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setScenarios((prev) => prev.filter((x) => x.id !== s.id))}
-                >
-                  Remove
-                </button>
+          <>
+            <ul className="what-if-list">
+              {scenarios.map((s) => (
+                <li key={s.id}>
+                  <span>
+                    {s.label}{" "}
+                    <em>({s.monthlyImpact >= 0 ? "+" : ""}${s.monthlyImpact.toLocaleString()}/mo)</em>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setScenarios((prev) => prev.filter((x) => x.id !== s.id))}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="what-if-save-row">
+              <input
+                type="text"
+                placeholder="Name this scenario set…"
+                value={saveName}
+                onChange={(e) => setSaveName(e.target.value)}
+              />
+              <button type="button" className="btn btn-sm btn-primary" onClick={handleSaveSet}>
+                Save scenario set
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {savedSets.length > 0 && (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <h3 style={{ marginTop: 0 }}>Saved scenarios</h3>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            Load a saved set or toggle compare to overlay it on the chart.
+          </p>
+          <ul className="saved-scenarios-list">
+            {savedSets.map((set) => (
+              <li key={set.id}>
+                <div>
+                  <strong>{set.name}</strong>
+                  <span className="saved-scenarios-meta">
+                    {set.scenarios.length} item(s) ·{" "}
+                    {new Date(set.createdAt).toLocaleDateString("en-US")}
+                  </span>
+                </div>
+                <div className="saved-scenarios-actions">
+                  <button type="button" className="btn btn-sm" onClick={() => handleLoadSet(set)}>
+                    Load
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm${compareIds.includes(set.id) ? " btn-primary" : ""}`}
+                    onClick={() => toggleCompare(set.id)}
+                  >
+                    {compareIds.includes(set.id) ? "On chart ✓" : "Compare"}
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => handleDeleteSet(set.id)}>
+                    Delete
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Threshold alerts</h3>
         <p style={{ color: "var(--text-muted)" }}>
-          Alert when balance drops below ${alerts.threshold.toLocaleString()}.
+          Alert when balance drops below ${alerts.threshold.toLocaleString()}.{" "}
+          <Link to="/settings" style={{ color: "var(--accent)" }}>
+            Change threshold →
+          </Link>
         </p>
         {alerts.alerts.length === 0 ? (
           <p className="risk-safe">No threshold breaches predicted in the next 90 days.</p>

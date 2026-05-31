@@ -7,6 +7,7 @@ import { ForecastPage } from "./pages/ForecastPage";
 import { ApiCostsPage } from "./pages/ApiCostsPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { LinkBankPage } from "./pages/LinkBankPage";
 
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/api-costs" element={<ApiCostsPage />} />
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>
     </ToastProvider>

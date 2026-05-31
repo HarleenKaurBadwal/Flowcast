@@ -145,6 +145,25 @@ export interface CashFlowCalendarResponse {
   }[];
 }
 
+export interface UpcomingCashEvent {
+  date: string;
+  merchant_name: string;
+  category: string;
+  amount: number;
+  is_income: boolean;
+  event_type: string;
+  days_until: number;
+}
+
+export interface UpcomingCashEvents {
+  account_id: string;
+  horizon_days: number;
+  events: UpcomingCashEvent[];
+  total_projected_income: number;
+  total_projected_expenses: number;
+  net_projected: number;
+}
+
 export interface WeeklyDigest {
   account_id: string;
   subject: string;
@@ -245,6 +264,10 @@ export const api = {
     if (month != null) params.set("month", String(month));
     return request<CashFlowCalendarResponse>(`/transactions/analytics/calendar?${params}`);
   },
+  getUpcomingCashEvents: (accountId = ACCOUNT_ID, days = 90) =>
+    request<UpcomingCashEvents>(
+      `/transactions/analytics/upcoming-events?account_id=${accountId}&days=${days}`
+    ),
   getForecast: (accountId = ACCOUNT_ID) =>
     request<Forecast>(`/forecast/${accountId}`),
   getAlerts: (accountId = ACCOUNT_ID, threshold?: number) => {

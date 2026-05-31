@@ -168,6 +168,25 @@ class CashFlowCalendarOut(BaseModel):
     days: list[CalendarDay]
 
 
+class UpcomingCashEvent(BaseModel):
+    date: str
+    merchant_name: str
+    category: str
+    amount: float
+    is_income: bool
+    event_type: str
+    days_until: int
+
+
+class UpcomingCashEventsOut(BaseModel):
+    account_id: str
+    horizon_days: int
+    events: list[UpcomingCashEvent]
+    total_projected_income: float
+    total_projected_expenses: float
+    net_projected: float
+
+
 class WeeklyDigestOut(BaseModel):
     account_id: str
     subject: str

@@ -16,17 +16,32 @@ function formatDate(iso: string) {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+export interface ForecastOverlay {
+  label: string;
+  data: ForecastPoint[];
+  color: string;
+  dashed?: boolean;
+}
+
 interface Props {
   data: ForecastPoint[];
   threshold?: number;
+  overlays?: ForecastOverlay[];
 }
 
-export function ForecastChart({ data, threshold = 2000 }: Props) {
-  const chartData = data.map((p) => ({
-    ...p,
-    label: formatDate(p.date),
-    threshold,
-  }));
+export function ForecastChart({ data, threshold = 2000, overlays = [] }: Props) {
+  const chartData = data.map((p, i) => {
+    const row: Record<string, string | number> = {
+      ...p,
+      label: formatDate(p.date),
+      threshold,
+      balance: p.balance,
+    };
+    overlays.forEach((o, idx) => {
+      row[`overlay_${idx}`] = o.data[i]?.balance ?? p.balance;
+    });
+    return row;
+  });
 
   return (
     <ResponsiveContainer width="100%" height={340}>
@@ -80,6 +95,18 @@ export function ForecastChart({ data, threshold = 2000 }: Props) {
           dot={false}
           name="Predicted balance"
         />
+        {overlays.map((o, idx) => (
+          <Line
+            key={o.label}
+            type="monotone"
+            dataKey={`overlay_${idx}`}
+            stroke={o.color}
+            strokeWidth={2}
+            strokeDasharray={o.dashed !== false ? "6 4" : undefined}
+            dot={false}
+            name={o.label}
+          />
+        ))}
         <Line
           type="monotone"
           dataKey="threshold"

@@ -1231,3 +1231,195 @@ table.data-table th {
     text-align: left;
   }
 }
+
+/* Settings page */
+.settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 720px;
+}
+
+.settings-section h3 {
+  margin-top: 0;
+}
+
+.settings-status--ok {
+  color: var(--safe);
+  margin: 0;
+}
+
+.settings-status--warn {
+  color: var(--warning);
+  margin: 0;
+}
+
+.settings-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.settings-badge {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.settings-status-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+  line-height: 1.8;
+}
+
+.settings-section--danger {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.btn-danger {
+  border-color: rgba(248, 113, 113, 0.5);
+  color: var(--critical);
+}
+
+.btn-danger:hover {
+  background: var(--critical-bg);
+  border-color: var(--critical);
+}
+
+.page-header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Cash events timeline */
+.cash-events-summary {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin: 0 0 1rem;
+}
+
+.cash-events-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cash-event-item {
+  display: grid;
+  grid-template-columns: 7rem 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.cash-event-item:first-child {
+  border-top: none;
+}
+
+.cash-event-date {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.cash-event-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.cash-event-category {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.cash-event-amount {
+  font-weight: 600;
+  text-align: right;
+}
+
+.cash-event-item--in .cash-event-amount {
+  color: var(--safe);
+}
+
+.cash-event-item--out .cash-event-amount {
+  color: var(--critical);
+}
+
+.cash-event-badge {
+  grid-column: 2 / -1;
+  font-size: 0.7rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .cash-event-badge {
+    grid-column: auto;
+  }
+
+  .cash-event-item {
+    grid-template-columns: 8rem 1fr auto auto;
+  }
+}
+
+/* Saved scenarios */
+.what-if-save-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.what-if-save-row input {
+  flex: 1;
+  min-width: 160px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.saved-scenarios-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.saved-scenarios-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.saved-scenarios-list li:first-child {
+  border-top: none;
+}
+
+.saved-scenarios-meta {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+
+.saved-scenarios-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}

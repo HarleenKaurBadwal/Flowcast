@@ -7,6 +7,7 @@ const links = [
   { to: "/api-costs", label: "API Cost Optimizer", icon: "⚡" },
   { to: "/transactions", label: "Transactions", icon: "⇄" },
   { to: "/alerts", label: "Alerts & Insights", icon: "◉" },
+  { to: "/settings", label: "Settings", icon: "⚙" },
 ];
 
 export function Sidebar() {

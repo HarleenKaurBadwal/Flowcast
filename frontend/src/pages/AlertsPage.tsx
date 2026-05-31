@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, AlertsResponse, ApiInsightsResponse, WeeklyDigest } from "../api/client";
 import { RiskBadge } from "../components/RiskBadge";
 import { StatCard } from "../components/StatCard";
@@ -68,7 +69,12 @@ export function AlertsPage() {
     <>
       <header className="page-header">
         <h1>Alerts & Insights</h1>
-        <p>Cash flow warnings, custom thresholds, and API cost optimization.</p>
+        <p>
+          Cash flow warnings and API cost optimization.{" "}
+          <Link to="/settings" style={{ color: "var(--accent)" }}>
+            Alert & digest settings →
+          </Link>
+        </p>
       </header>
 
       <div className="card" style={{ marginBottom: "1.5rem" }}>

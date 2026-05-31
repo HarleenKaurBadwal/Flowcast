@@ -3,7 +3,15 @@ const THRESHOLD_KEY = "flowcast_alert_threshold";
 const DIGEST_EMAIL_KEY = "flowcast_digest_email";
 const DIGEST_ENABLED_KEY = "flowcast_digest_enabled";
 const SAVINGS_KEY = "flowcast_savings_applied";
+const SCENARIOS_KEY = "flowcast_saved_scenarios";
 const DEFAULT_THRESHOLD = 5000;
+
+export interface SavedScenarioSet {
+  id: string;
+  name: string;
+  scenarios: { id: string; label: string; monthlyImpact: number }[];
+  createdAt: string;
+}
 
 export function isSetupComplete(): boolean {
   return localStorage.getItem(SETUP_KEY) === "true";
@@ -85,4 +93,37 @@ export function totalAppliedSavingsThisMonth(): number {
       return d.getMonth() === month && d.getFullYear() === year;
     })
     .reduce((sum, s) => sum + s.amount, 0);
+}
+
+export function getSavedScenarioSets(): SavedScenarioSet[] {
+  const raw = localStorage.getItem(SCENARIOS_KEY);
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as SavedScenarioSet[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveScenarioSet(name: string, scenarios: SavedScenarioSet["scenarios"]): SavedScenarioSet {
+  const set: SavedScenarioSet = {
+    id: `scenario_${Date.now()}`,
+    name,
+    scenarios,
+    createdAt: new Date().toISOString(),
+  };
+  const existing = getSavedScenarioSets();
+  localStorage.setItem(SCENARIOS_KEY, JSON.stringify([set, ...existing]));
+  return set;
+}
+
+export function deleteScenarioSet(id: string): void {
+  localStorage.setItem(
+    SCENARIOS_KEY,
+    JSON.stringify(getSavedScenarioSets().filter((s) => s.id !== id))
+  );
+}
+
+export function clearSavedScenarios(): void {
+  localStorage.removeItem(SCENARIOS_KEY);
 }
