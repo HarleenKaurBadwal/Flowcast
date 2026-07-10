@@ -18,15 +18,18 @@ import { ForecastChart } from "../charts/ForecastChart";
 import { SpendingBreakdownChart } from "../charts/SpendingBreakdownChart";
 import { CashFlowCalendar } from "../charts/CashFlowCalendar";
 import { BudgetVsActual } from "../components/BudgetVsActual";
+import { EntityBalances } from "../components/EntityBalances";
 import { useToast } from "../components/Toast";
 import { downloadCsv } from "../lib/exportCsv";
 import { downloadCashFlowSummaryPdf } from "../lib/exportPdf";
-import { getAlertThreshold } from "../lib/userSettings";
-import { isDemoMode } from "../lib/userSettings";
+import { useUserProfile } from "../components/UserProfileContext";
+import { hasCustomProfile } from "../lib/userProfile";
+import { getAlertThreshold, isDemoMode } from "../lib/userSettings";
 
 export function DashboardPage() {
   const location = useLocation();
   const { showToast } = useToast();
+  const { profile } = useUserProfile();
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const [spending, setSpending] = useState<SpendingBreakdown | null>(null);
@@ -91,7 +94,7 @@ export function DashboardPage() {
 
   const exportPdf = () => {
     if (!forecast || !alerts) return;
-    downloadCashFlowSummaryPdf({ forecast, alerts, upcoming });
+    downloadCashFlowSummaryPdf({ forecast, alerts, upcoming, businessName: profile.business });
   };
 
   if (loading) return <Loading message="Loading dashboard…" />;
@@ -133,6 +136,13 @@ export function DashboardPage() {
         </p>
       )}
 
+      {!hasCustomProfile() && (
+        <p className="profile-banner">
+          Personalize Flowcast with your name —{" "}
+          <Link to="/settings">edit your profile in Settings</Link>.
+        </p>
+      )}
+
       <header className="page-header page-header--with-actions">
         <div>
           <h1>Dashboard</h1>
@@ -147,6 +157,8 @@ export function DashboardPage() {
           </button>
         </div>
       </header>
+
+      <EntityBalances />
 
       <RunwayCounter days={forecast.projected_runway_days} variant={runwayVariant} />
 

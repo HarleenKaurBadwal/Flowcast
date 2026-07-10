@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from config import settings
 from database.connection import get_db
-from schemas import AlertsOut, WeeklyDigestOut, DigestSendRequest, DigestSendResponse
-from services.alerts_service import generate_cash_flow_alerts, persist_alerts
+from schemas import AlertsOut, WeeklyDigestOut, DigestSendRequest, DigestSendResponse, AlertHistoryOut
+from services.alerts_service import generate_cash_flow_alerts, persist_alerts, get_alert_history
 from services.digest_service import build_weekly_digest
 from services.email_service import send_digest_email
 
@@ -24,6 +24,18 @@ def get_alerts(
     if persist:
         persist_alerts(db, account_id, payload)
     return AlertsOut(**payload)
+
+
+@router.get("/alerts/{account_id}/history", response_model=AlertHistoryOut)
+def alert_history(
+    account_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    return AlertHistoryOut(
+        account_id=account_id,
+        history=get_alert_history(db, account_id, limit),
+    )
 
 
 @router.get("/alerts/{account_id}/digest-preview", response_model=WeeklyDigestOut)

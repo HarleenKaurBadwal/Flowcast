@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Optional
 
@@ -16,6 +16,24 @@ from mock_data.generator import record_mock_api_call, seed_transactions
 
 DEMO_ACCESS_TOKEN = "access-demo"
 _plaid_client = None
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _set_sync_status(
+    db: Session,
+    conn: PlaidConnection,
+    status: str,
+    error: Optional[str] = None,
+) -> None:
+    conn.last_sync_status = status
+    conn.last_sync_error = error
+    if status == "success":
+        conn.last_synced_at = _utcnow()
+    conn.updated_at = _utcnow()
+    db.commit()
 
 
 def _get_plaid_client():
@@ -284,84 +302,97 @@ def sync_transactions(db: Session, account_id: str, replace_existing: bool = Tru
             detail="No bank account linked. Connect your bank first.",
         )
 
-    if conn.is_demo or conn.access_token == DEMO_ACCESS_TOKEN:
+    conn.last_sync_status = "syncing"
+    conn.last_sync_error = None
+    db.commit()
+
+    try:
+        if conn.is_demo or conn.access_token == DEMO_ACCESS_TOKEN:
+            if replace_existing:
+                count = seed_transactions(db, account_id)
+            else:
+                count = db.query(Transaction).filter(Transaction.account_id == account_id).count()
+            balance = _update_balance_from_transactions(db, account_id)
+            record_mock_api_call(db, "/transactions/sync", account_id, 200)
+            _set_sync_status(db, conn, "success")
+            return {
+                "account_id": account_id,
+                "added": count,
+                "modified": 0,
+                "removed": 0,
+                "sync_pages": 1,
+                "current_balance": float(balance),
+                "institution_name": conn.institution_name,
+            }
+
+        from plaid.model.transactions_sync_request import TransactionsSyncRequest
+
+        client = _get_plaid_client()
+        cursor = conn.sync_cursor
+        added_count = 0
+        modified_count = 0
+        removed_count = 0
+        pages = 0
+
         if replace_existing:
-            count = seed_transactions(db, account_id)
-        else:
-            count = db.query(Transaction).filter(Transaction.account_id == account_id).count()
+            db.query(Transaction).filter(Transaction.account_id == account_id).delete()
+
+        while True:
+            try:
+                request = TransactionsSyncRequest(
+                    access_token=conn.access_token,
+                    cursor=cursor,
+                )
+                response = client.transactions_sync(request)
+                status = 200
+            except Exception as exc:
+                record_mock_api_call(db, "/transactions/sync", account_id, 500)
+                _set_sync_status(db, conn, "error", str(exc)[:500])
+                raise HTTPException(
+                    status_code=502, detail=f"Plaid transaction sync failed: {exc}"
+                ) from exc
+
+            record_mock_api_call(db, "/transactions/sync", account_id, status)
+            pages += 1
+
+            for tx in response.get("added", []):
+                db.merge(Transaction(**_plaid_tx_to_row(account_id, tx)))
+                added_count += 1
+
+            for tx in response.get("modified", []):
+                db.merge(Transaction(**_plaid_tx_to_row(account_id, tx)))
+                modified_count += 1
+
+            for removed in response.get("removed", []):
+                tid = f"plaid_{removed['transaction_id']}"
+                db.query(Transaction).filter(Transaction.id == tid).delete()
+                removed_count += 1
+
+            cursor = response.get("next_cursor")
+            if not response.get("has_more"):
+                break
+
+        conn.sync_cursor = cursor
+        conn.updated_at = _utcnow()
+        db.commit()
+
         balance = _update_balance_from_transactions(db, account_id)
-        record_mock_api_call(db, "/transactions/sync", account_id, 200)
+        _set_sync_status(db, conn, "success")
+
         return {
             "account_id": account_id,
-            "added": count,
-            "modified": 0,
-            "removed": 0,
-            "sync_pages": 1,
+            "added": added_count,
+            "modified": modified_count,
+            "removed": removed_count,
+            "sync_pages": pages,
             "current_balance": float(balance),
             "institution_name": conn.institution_name,
         }
-
-    from plaid.model.transactions_sync_request import TransactionsSyncRequest
-
-    client = _get_plaid_client()
-    cursor = conn.sync_cursor
-    added_count = 0
-    modified_count = 0
-    removed_count = 0
-    pages = 0
-
-    if replace_existing:
-        db.query(Transaction).filter(Transaction.account_id == account_id).delete()
-
-    while True:
-        try:
-            request = TransactionsSyncRequest(
-                access_token=conn.access_token,
-                cursor=cursor,
-            )
-            response = client.transactions_sync(request)
-            status = 200
-        except Exception as exc:
-            record_mock_api_call(db, "/transactions/sync", account_id, 500)
-            raise HTTPException(
-                status_code=502, detail=f"Plaid transaction sync failed: {exc}"
-            ) from exc
-
-        record_mock_api_call(db, "/transactions/sync", account_id, status)
-        pages += 1
-
-        for tx in response.get("added", []):
-            db.merge(Transaction(**_plaid_tx_to_row(account_id, tx)))
-            added_count += 1
-
-        for tx in response.get("modified", []):
-            db.merge(Transaction(**_plaid_tx_to_row(account_id, tx)))
-            modified_count += 1
-
-        for removed in response.get("removed", []):
-            tid = f"plaid_{removed['transaction_id']}"
-            db.query(Transaction).filter(Transaction.id == tid).delete()
-            removed_count += 1
-
-        cursor = response.get("next_cursor")
-        if not response.get("has_more"):
-            break
-
-    conn.sync_cursor = cursor
-    conn.updated_at = datetime.utcnow()
-    db.commit()
-
-    balance = _update_balance_from_transactions(db, account_id)
-
-    return {
-        "account_id": account_id,
-        "added": added_count,
-        "modified": modified_count,
-        "removed": removed_count,
-        "sync_pages": pages,
-        "current_balance": float(balance),
-        "institution_name": conn.institution_name,
-    }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        _set_sync_status(db, conn, "error", str(exc)[:500])
+        raise
 
 
 def _update_balance_from_transactions(db: Session, account_id: str) -> Decimal:
@@ -401,4 +432,9 @@ def plaid_status(db: Session, account_id: str) -> dict:
         "item_id": conn.item_id if conn else None,
         "transaction_count": tx_count,
         "country_codes": settings.plaid_countries,
+        "last_synced_at": (
+            conn.last_synced_at.isoformat() if conn and conn.last_synced_at else None
+        ),
+        "last_sync_status": getattr(conn, "last_sync_status", None) if conn else None,
+        "last_sync_error": getattr(conn, "last_sync_error", None) if conn else None,
     }

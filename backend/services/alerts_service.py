@@ -8,6 +8,8 @@ Cash flow and balance alert generation.
 from datetime import date
 from typing import Optional
 
+from decimal import Decimal
+
 from sqlalchemy.orm import Session
 
 from config import settings
@@ -105,7 +107,7 @@ def generate_cash_flow_alerts(
 
 
 def persist_alerts(db: Session, account_id: str, payload: dict) -> None:
-    db.query(AlertRecord).filter(AlertRecord.account_id == account_id).delete()
+    threshold = payload.get("threshold")
     for a in payload["alerts"]:
         db.add(
             AlertRecord(
@@ -118,6 +120,29 @@ def persist_alerts(db: Session, account_id: str, payload: dict) -> None:
                     if a.get("predicted_date")
                     else None
                 ),
+                threshold=Decimal(str(threshold)) if threshold is not None else None,
             )
         )
     db.commit()
+
+
+def get_alert_history(db: Session, account_id: str, limit: int = 50) -> list[dict]:
+    rows = (
+        db.query(AlertRecord)
+        .filter(AlertRecord.account_id == account_id)
+        .order_by(AlertRecord.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": row.id,
+            "alert_type": row.alert_type,
+            "risk_level": row.risk_level,
+            "message": row.message,
+            "predicted_date": row.predicted_date.isoformat() if row.predicted_date else None,
+            "threshold": float(row.threshold) if row.threshold is not None else None,
+            "created_at": row.created_at.isoformat() if row.created_at else "",
+        }
+        for row in rows
+    ]

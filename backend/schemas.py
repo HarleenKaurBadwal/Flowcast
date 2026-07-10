@@ -95,6 +95,9 @@ class PlaidStatusResponse(BaseModel):
     item_id: Optional[str] = None
     transaction_count: int
     country_codes: list[str] = ["CA"]
+    last_synced_at: Optional[str] = None
+    last_sync_status: Optional[str] = None
+    last_sync_error: Optional[str] = None
 
 
 class MockApiCallRequest(BaseModel):
@@ -119,6 +122,9 @@ class ForecastOut(BaseModel):
     projected_runway_days: int
     forecast: list[ForecastPointOut]
     model: str
+    model_label: str = "Rolling average + recurring patterns"
+    confidence: str = "medium"
+    confidence_score: float = 0.7
 
 
 class AlertItem(BaseModel):
@@ -222,3 +228,86 @@ class CostByAccountOut(BaseModel):
     period_days: int
     accounts: list[AccountCostRow]
     total_cost_usd: float
+
+
+class AlertHistoryItem(BaseModel):
+    id: int
+    alert_type: str
+    risk_level: str
+    message: str
+    predicted_date: Optional[str] = None
+    threshold: Optional[float] = None
+    created_at: str
+
+
+class AlertHistoryOut(BaseModel):
+    account_id: str
+    history: list[AlertHistoryItem]
+
+
+class AuthLoginRequest(BaseModel):
+    email: str
+    name: str
+    business: str
+    account_id: str = "acct_main"
+
+
+class AuthSessionOut(BaseModel):
+    id: str
+    email: str
+    name: str
+    business: str
+    account_id: str
+    authenticated: bool = False
+
+
+class AuthResponse(BaseModel):
+    token: str
+    expires_at: str
+    user: AuthSessionOut
+
+
+class EntityBalance(BaseModel):
+    account_id: str
+    label: str
+    current_balance: float
+    linked: bool
+    is_demo: bool
+    is_primary: bool
+
+
+class EntitiesOut(BaseModel):
+    entities: list[EntityBalance]
+
+
+class ShareLinkCreateRequest(BaseModel):
+    account_id: str = "acct_main"
+    label: str = "Accountant view"
+    expires_days: int = 7
+
+
+class ShareLinkOut(BaseModel):
+    token: str
+    account_id: str
+    label: str
+    expires_at: str
+    share_path: str
+
+
+class SharedReportOut(BaseModel):
+    label: str
+    account_id: str
+    expires_at: str
+    forecast: dict
+    alerts: dict
+
+
+class NotificationTestRequest(BaseModel):
+    message: str = "Flowcast test alert: projected balance may drop below threshold this week."
+    to: Optional[str] = None
+
+
+class NotificationTestResponse(BaseModel):
+    sent: bool
+    message: str
+    preview: Optional[str] = None

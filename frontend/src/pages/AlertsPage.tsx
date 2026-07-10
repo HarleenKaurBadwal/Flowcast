@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, AlertsResponse, ApiInsightsResponse, WeeklyDigest } from "../api/client";
+import { api, AlertsResponse, ApiInsightsResponse, WeeklyDigest, AlertHistoryItem } from "../api/client";
 import { RiskBadge } from "../components/RiskBadge";
 import { StatCard } from "../components/StatCard";
 import { Loading } from "../components/Loading";
@@ -24,16 +24,21 @@ export function AlertsPage() {
   const [digestOn, setDigestOn] = useState(isDigestEnabled());
   const [loading, setLoading] = useState(true);
   const [sendingDigest, setSendingDigest] = useState(false);
+  const [history, setHistory] = useState<AlertHistoryItem[]>([]);
 
   const loadAlerts = (threshold?: number) => {
     const t = threshold ?? getAlertThreshold();
-    return Promise.all([api.getAlerts(undefined, t), api.getApiInsights(), api.getDigestPreview(undefined, t)]).then(
-      ([a, i, d]) => {
-        setAlerts(a);
-        setApiInsights(i);
-        setDigest(d);
-      }
-    );
+    return Promise.all([
+      api.getAlerts(undefined, t),
+      api.getApiInsights(),
+      api.getDigestPreview(undefined, t),
+      api.getAlertHistory(),
+    ]).then(([a, i, d, h]) => {
+      setAlerts(a);
+      setApiInsights(i);
+      setDigest(d);
+      setHistory(h.history);
+    });
   };
 
   useEffect(() => {
@@ -228,6 +233,26 @@ export function AlertsPage() {
           )}
         </div>
       </div>
+
+      {history.length > 0 && (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <h3 style={{ marginTop: 0 }}>Alert history</h3>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            Past warnings generated when you load this page (append-only log).
+          </p>
+          <ul className="alert-history-list">
+            {history.slice(0, 12).map((item) => (
+              <li key={item.id} className="alert-history-item">
+                <div className="alert-history-meta">
+                  <RiskBadge level={item.risk_level} />
+                  <time>{new Date(item.created_at).toLocaleString()}</time>
+                </div>
+                <p>{item.message}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }

@@ -23,6 +23,7 @@ import {
   type SavedScenarioSet,
 } from "../lib/userSettings";
 import { useToast } from "../components/Toast";
+import { markForecastVisited } from "../lib/onboardingProgress";
 
 const OVERLAY_COLORS = ["#f87171", "#34d399", "#a78bfa", "#fb923c", "#38bdf8"];
 
@@ -41,6 +42,7 @@ export function ForecastPage() {
   const [customAmount, setCustomAmount] = useState("");
 
   useEffect(() => {
+    markForecastVisited();
     const threshold = getAlertThreshold();
     Promise.all([api.getForecast(), api.getAlerts(undefined, threshold), api.getTransactions()])
       .then(([f, a, txs]) => {
@@ -200,6 +202,18 @@ export function ForecastPage() {
         <div>
           <h1>Cash Flow Forecast</h1>
           <p>90-day projected balance with what-if scenarios and recurring cost views.</p>
+          {forecast.confidence && (
+            <p className="forecast-confidence">
+              <span className={`confidence-badge confidence-badge--${forecast.confidence}`}>
+                {forecast.confidence} confidence
+              </span>
+              {forecast.model_label && (
+                <span style={{ color: "var(--text-muted)", marginLeft: "0.5rem" }}>
+                  {forecast.model_label}
+                </span>
+              )}
+            </p>
+          )}
         </div>
         <button type="button" className="btn" onClick={exportForecast}>
           Export CSV

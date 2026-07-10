@@ -1,4 +1,7 @@
 import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useUserProfile } from "./UserProfileContext";
+import { getOnboardingProgress } from "../lib/onboardingProgress";
 import "./Sidebar.css";
 
 const links = [
@@ -11,6 +14,19 @@ const links = [
 ];
 
 export function Sidebar() {
+  const { profile, loading } = useUserProfile();
+  const [progress, setProgress] = useState(getOnboardingProgress());
+
+  useEffect(() => {
+    const refresh = () => setProgress(getOnboardingProgress());
+    window.addEventListener("flowcast-onboarding-progress", refresh);
+    window.addEventListener("flowcast-profile-updated", refresh);
+    return () => {
+      window.removeEventListener("flowcast-onboarding-progress", refresh);
+      window.removeEventListener("flowcast-profile-updated", refresh);
+    };
+  }, []);
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -19,6 +35,17 @@ export function Sidebar() {
           <span className="brand-name">Flowcast</span>
         </NavLink>
       </div>
+      {progress < 100 && (
+        <div className="sidebar-progress">
+          <div className="sidebar-progress-label">
+            <span>Setup</span>
+            <strong>{progress}%</strong>
+          </div>
+          <div className="sidebar-progress-bar">
+            <span style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+      )}
       <nav className="sidebar-nav">
         {links.map((l) => (
           <NavLink
@@ -34,8 +61,14 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="sidebar-footer">
-        <p className="sidebar-user">Alex Morgan</p>
-        <p className="sidebar-meta">Brightline Studio</p>
+        <p className="sidebar-user">{loading ? "…" : profile.name}</p>
+        <p className="sidebar-meta">{profile.business}</p>
+        <NavLink to="/settings" className="sidebar-edit-profile">
+          Edit profile
+        </NavLink>
+        <NavLink to="/login" className="sidebar-edit-profile">
+          Sign in
+        </NavLink>
       </div>
     </aside>
   );

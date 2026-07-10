@@ -23,6 +23,12 @@ DEMO_CLIENT_ACCOUNTS = {
     "acct_wholesale": "Wholesale Supply Co",
 }
 
+DEMO_ENTITY_BALANCES = {
+    "acct_main": 18500.0,
+    "acct_oak_co": 12400.0,
+    "acct_wholesale": 8200.0,
+}
+
 ENDPOINT_COSTS = {
     "/transactions/get": Decimal("0.0040"),
     "/transactions/sync": Decimal("0.0030"),

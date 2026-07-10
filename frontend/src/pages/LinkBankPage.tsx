@@ -6,6 +6,7 @@ import {
   accountsForType,
   LINKABLE_ACCOUNTS,
 } from "../data/linkableAccounts";
+import { getUserProfile } from "../lib/userProfile";
 import type { ConnectSuccessState } from "./ConnectSuccessPage";
 import { usePlaidLinkFlow } from "../hooks/usePlaidLinkFlow";
 
@@ -30,7 +31,9 @@ export function LinkBankPage() {
   const [banksSource, setBanksSource] = useState<"demo" | "plaid">("demo");
   const [selectedBankId, setSelectedBankId] = useState<string>(CANADIAN_BANKS[0].id);
   const [bankSearch, setBankSearch] = useState("");
-  const [businessName, setBusinessName] = useState("Brightline Studio");
+  const [businessName, setBusinessName] = useState(
+    () => getUserProfile()?.business ?? "Your Business"
+  );
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>(["checking"]);
   const [connecting, setConnecting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -54,6 +57,11 @@ export function LinkBankPage() {
     const defaults = accountsForType(accountTypeId).map((a) => a.id);
     setSelectedAccountIds(defaults.length > 0 ? [defaults[0]] : ["checking"]);
   }, [accountTypeId]);
+
+  useEffect(() => {
+    const saved = getUserProfile();
+    if (saved?.business) setBusinessName(saved.business);
+  }, []);
 
   const selectedBankName = useMemo(() => {
     const match = banks.find((b) => b.id === selectedBankId);
@@ -443,7 +451,7 @@ export function LinkBankPage() {
                 <span>Business name</span>
                 <input
                   type="text"
-                  placeholder="e.g. Brightline Studio"
+                  placeholder="e.g. Your Business"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                   disabled={busy}

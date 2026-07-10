@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     sendgrid_api_key: str = ""
     sendgrid_from_email: str = ""
 
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    slack_webhook_url: str = ""
+
     class Config:
         env_file = ".env"
 
@@ -31,6 +36,14 @@ class Settings(BaseSettings):
     @property
     def sendgrid_configured(self) -> bool:
         return bool(self.sendgrid_api_key and self.sendgrid_from_email)
+
+    @property
+    def twilio_configured(self) -> bool:
+        return bool(self.twilio_account_sid and self.twilio_auth_token and self.twilio_from_number)
+
+    @property
+    def slack_configured(self) -> bool:
+        return bool(self.slack_webhook_url)
 
 
 settings = Settings()

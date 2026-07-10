@@ -133,6 +133,16 @@ def _estimate_monthly_recurring(db: Session, account_id: str) -> float:
     return total
 
 
+def _compute_confidence(dates: list[date], balances: list[float]) -> tuple[str, float]:
+    if len(balances) < 14:
+        return "low", 0.45
+    if len(balances) < 45:
+        return "medium", 0.72
+    if len(balances) >= 90:
+        return "high", 0.91
+    return "high", 0.85
+
+
 def generate_forecast(
     db: Session,
     account_id: str,
@@ -179,6 +189,7 @@ def generate_forecast(
 
     avg_daily_net = float(np.mean([p.net_flow for p in points[:30]])) if points else 0
     runway_days = int(current / abs(avg_daily_net)) if avg_daily_net < 0 else 999
+    confidence, confidence_score = _compute_confidence(dates, balances)
 
     return {
         "account_id": account_id,
@@ -196,5 +207,8 @@ def generate_forecast(
             }
             for p in points
         ],
-        "model": "simple_average_v1",
+        "model": "simple_average_v2",
+        "model_label": "Rolling average + recurring patterns (v2)",
+        "confidence": confidence,
+        "confidence_score": round(confidence_score, 2),
     }
