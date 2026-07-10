@@ -6,6 +6,7 @@ export interface BankConnectionMeta {
   bankName: string;
   institutionName?: string | null;
   isDemo?: boolean;
+  linkedAccounts?: { id: string; label: string; mask: string }[];
 }
 
 export function getBankConnected(): boolean {

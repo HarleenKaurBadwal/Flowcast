@@ -197,6 +197,17 @@ class WeeklyDigestOut(BaseModel):
     forecast_30d_min: Optional[float] = None
     risk_message: Optional[str] = None
     delivery_note: str
+    sendgrid_configured: bool = False
+
+
+class DigestSendRequest(BaseModel):
+    email: str
+    threshold: Optional[float] = None
+
+
+class DigestSendResponse(BaseModel):
+    sent: bool
+    message: str
 
 
 class AccountCostRow(BaseModel):

@@ -9,9 +9,11 @@ import { ForecastChart, type ForecastOverlay } from "../charts/ForecastChart";
 import { downloadCsv } from "../lib/exportCsv";
 import {
   applyWhatIfScenarios,
+  computeScenarioMetrics,
   RECURRING_CATEGORIES,
   WHAT_IF_PRESETS,
   type WhatIfScenario,
+  type ScenarioMetrics,
 } from "../lib/forecastWhatIf";
 import {
   deleteScenarioSet,
@@ -100,6 +102,27 @@ export function ForecastPage() {
       })
       .filter(Boolean) as ForecastOverlay[];
   }, [compareIds, savedSets, baseForecast]);
+
+  const scenarioComparison = useMemo((): ScenarioMetrics[] => {
+    if (!forecast || baseForecast.length === 0) return [];
+    const baseRunway = forecast.projected_runway_days;
+    const rows: ScenarioMetrics[] = [
+      computeScenarioMetrics("Base forecast", baseForecast, baseForecast, baseRunway),
+    ];
+    if (scenarios.length > 0) {
+      const adjusted = applyWhatIfScenarios(baseForecast, scenarios);
+      rows.push(
+        computeScenarioMetrics("Current what-if", baseForecast, adjusted, baseRunway)
+      );
+    }
+    for (const set of savedSets) {
+      if (compareIds.includes(set.id)) {
+        const adjusted = applyWhatIfScenarios(baseForecast, set.scenarios);
+        rows.push(computeScenarioMetrics(set.name, baseForecast, adjusted, baseRunway));
+      }
+    }
+    return rows;
+  }, [forecast, baseForecast, scenarios, savedSets, compareIds]);
 
   const addPreset = (preset: (typeof WHAT_IF_PRESETS)[0]) => {
     setScenarios((prev) => [...prev, { ...preset, id: `${Date.now()}-${prev.length}` }]);
@@ -306,6 +329,48 @@ export function ForecastPage() {
           </>
         )}
       </div>
+
+      {scenarioComparison.length > 1 && (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <h3 style={{ marginTop: 0 }}>Scenario comparison</h3>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            Compare runway and projected minimum balance across scenarios.
+          </p>
+          <div className="table-wrap">
+            <table className="data-table scenario-comparison-table">
+              <thead>
+                <tr>
+                  <th>Scenario</th>
+                  <th>Runway</th>
+                  <th>Δ vs base</th>
+                  <th>Projected min</th>
+                  <th>Min date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {scenarioComparison.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}</td>
+                    <td>{row.runwayDays >= 999 ? "999+" : `${row.runwayDays} days`}</td>
+                    <td className={row.runwayDelta < 0 ? "risk-critical" : row.runwayDelta > 0 ? "risk-safe" : ""}>
+                      {row.label === "Base forecast"
+                        ? "—"
+                        : `${row.runwayDelta >= 0 ? "+" : ""}${row.runwayDelta} days`}
+                    </td>
+                    <td>${row.minBalance.toLocaleString()}</td>
+                    <td>
+                      {new Date(row.minBalanceDate + "T12:00:00").toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {savedSets.length > 0 && (
         <div className="card" style={{ marginBottom: "1.5rem" }}>

@@ -27,6 +27,7 @@ export function SettingsPage() {
   const [thresholdInput, setThresholdInput] = useState(String(getAlertThreshold()));
   const [emailInput, setEmailInput] = useState(getDigestEmail());
   const [digestOn, setDigestOn] = useState(isDigestEnabled());
+  const [sendingDigest, setSendingDigest] = useState(false);
 
   const bankMeta = getBankMeta();
 
@@ -47,10 +48,24 @@ export function SettingsPage() {
   const saveDigest = () => {
     setDigestEmail(emailInput.trim());
     setDigestEnabled(digestOn);
-    showToast(
-      digestOn ? "Weekly digest enabled (preview mode)" : "Weekly digest disabled",
-      "info"
-    );
+    showToast(digestOn ? "Weekly digest preferences saved" : "Weekly digest disabled", "info");
+  };
+
+  const sendDigestNow = async () => {
+    const email = emailInput.trim();
+    if (!email) {
+      showToast("Enter an email address first", "info");
+      return;
+    }
+    setSendingDigest(true);
+    try {
+      const result = await api.sendDigest(email, undefined, getAlertThreshold());
+      showToast(result.message, result.sent ? "success" : "info");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Failed to send digest", "info");
+    } finally {
+      setSendingDigest(false);
+    }
   };
 
   const handleResetDemo = async () => {
@@ -100,6 +115,11 @@ export function SettingsPage() {
               {bankMeta?.accountType && (
                 <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", margin: "0.25rem 0 0" }}>
                   {bankMeta.accountType}
+                </p>
+              )}
+              {bankMeta?.linkedAccounts && bankMeta.linkedAccounts.length > 0 && (
+                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: "0.5rem" }}>
+                  Linked: {bankMeta.linkedAccounts.map((a) => a.label).join(", ")}
                 </p>
               )}
             </>
@@ -160,13 +180,22 @@ export function SettingsPage() {
             <button type="button" className="btn btn-sm" onClick={saveDigest}>
               Save
             </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={sendDigestNow}
+              disabled={sendingDigest || !emailInput.trim()}
+            >
+              {sendingDigest ? "Sending…" : "Send test digest"}
+            </button>
           </div>
           <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", margin: "0.75rem 0 0" }}>
-            Preview available on{" "}
+            Requires <code>SENDGRID_API_KEY</code> and <code>SENDGRID_FROM_EMAIL</code> in{" "}
+            <code>backend/.env</code>. Preview on{" "}
             <Link to="/alerts" style={{ color: "var(--accent)" }}>
               Alerts & Insights
             </Link>
-            . Email delivery requires SendGrid.
+            .
           </p>
         </section>
 

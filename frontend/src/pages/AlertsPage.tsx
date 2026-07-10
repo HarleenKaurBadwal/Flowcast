@@ -23,6 +23,7 @@ export function AlertsPage() {
   const [emailInput, setEmailInput] = useState(getDigestEmail());
   const [digestOn, setDigestOn] = useState(isDigestEnabled());
   const [loading, setLoading] = useState(true);
+  const [sendingDigest, setSendingDigest] = useState(false);
 
   const loadAlerts = (threshold?: number) => {
     const t = threshold ?? getAlertThreshold();
@@ -53,11 +54,26 @@ export function AlertsPage() {
     setDigestEmail(emailInput.trim());
     setDigestEnabled(digestOn);
     showToast(
-      digestOn
-        ? "Weekly digest scheduled for Monday mornings (preview mode)"
-        : "Weekly digest disabled",
+      digestOn ? "Weekly digest preferences saved" : "Weekly digest disabled",
       "info"
     );
+  };
+
+  const sendDigestNow = async () => {
+    const email = emailInput.trim();
+    if (!email) {
+      showToast("Enter an email address first", "info");
+      return;
+    }
+    setSendingDigest(true);
+    try {
+      const result = await api.sendDigest(email, undefined, getAlertThreshold());
+      showToast(result.message, result.sent ? "success" : "info");
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Failed to send digest", "info");
+    } finally {
+      setSendingDigest(false);
+    }
   };
 
   if (loading && !alerts) return <Loading message="Loading insights…" />;
@@ -126,12 +142,23 @@ export function AlertsPage() {
           <button type="button" className="btn btn-sm" onClick={saveDigest}>
             Save preferences
           </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={sendDigestNow}
+            disabled={sendingDigest || !emailInput.trim()}
+          >
+            {sendingDigest ? "Sending…" : "Send digest now"}
+          </button>
         </div>
         {digest && (
           <pre className="digest-preview">{digest.preview_text}</pre>
         )}
         {digest && (
-          <p className="digest-note">{digest.delivery_note}</p>
+          <p className="digest-note">
+            {digest.delivery_note}
+            {digest.sendgrid_configured && " · Ready to send."}
+          </p>
         )}
       </div>
 

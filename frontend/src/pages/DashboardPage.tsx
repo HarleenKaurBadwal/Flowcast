@@ -17,6 +17,7 @@ import { CashEventsTimeline } from "../components/CashEventsTimeline";
 import { ForecastChart } from "../charts/ForecastChart";
 import { SpendingBreakdownChart } from "../charts/SpendingBreakdownChart";
 import { CashFlowCalendar } from "../charts/CashFlowCalendar";
+import { BudgetVsActual } from "../components/BudgetVsActual";
 import { useToast } from "../components/Toast";
 import { downloadCsv } from "../lib/exportCsv";
 import { downloadCashFlowSummaryPdf } from "../lib/exportPdf";
@@ -170,6 +171,18 @@ export function DashboardPage() {
           variant={riskVariant}
           sub={`Threshold $${threshold.toLocaleString()}`}
         />
+      </div>
+
+      <div className="card" style={{ marginBottom: "1.5rem" }}>
+        <h3 style={{ marginTop: 0 }}>Budget vs actual (30d)</h3>
+        <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginTop: 0 }}>
+          Monthly spending caps — edit budgets inline to track over/under.
+        </p>
+        {spending ? (
+          <BudgetVsActual categories={spending.categories} />
+        ) : (
+          <p style={{ color: "var(--text-muted)" }}>Loading budgets…</p>
+        )}
       </div>
 
       <div className="card-grid cols-2" style={{ marginBottom: "1.5rem" }}>

@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { CANADIAN_BANKS, type BankOption } from "../data/canadianBanks";
+import {
+  accountsForType,
+  LINKABLE_ACCOUNTS,
+} from "../data/linkableAccounts";
+import type { ConnectSuccessState } from "./ConnectSuccessPage";
 import { usePlaidLinkFlow } from "../hooks/usePlaidLinkFlow";
-import { setBankConnected } from "../lib/onboardingStorage";
 
 const ACCOUNT_TYPES = [
   { id: "business_checking", label: "Business checking", hint: "Most common for payroll & expenses" },
@@ -27,11 +31,29 @@ export function LinkBankPage() {
   const [selectedBankId, setSelectedBankId] = useState<string>(CANADIAN_BANKS[0].id);
   const [bankSearch, setBankSearch] = useState("");
   const [businessName, setBusinessName] = useState("Brightline Studio");
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>(["checking"]);
+  const [connecting, setConnecting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const accountTypeLabel =
     ACCOUNT_TYPES.find((t) => t.id === accountTypeId)?.label ?? accountTypeId;
+
+  const availableAccounts = useMemo(
+    () => accountsForType(accountTypeId),
+    [accountTypeId]
+  );
+
+  const selectedLinkedAccounts = useMemo(
+    () =>
+      LINKABLE_ACCOUNTS.filter((a) => selectedAccountIds.includes(a.id)),
+    [selectedAccountIds]
+  );
+
+  useEffect(() => {
+    const defaults = accountsForType(accountTypeId).map((a) => a.id);
+    setSelectedAccountIds(defaults.length > 0 ? [defaults[0]] : ["checking"]);
+  }, [accountTypeId]);
 
   const selectedBankName = useMemo(() => {
     const match = banks.find((b) => b.id === selectedBankId);
@@ -45,35 +67,37 @@ export function LinkBankPage() {
     bank_name: selectedBankName,
   };
 
-  const returnToOnboarding = useCallback(
+  const goToSuccess = useCallback(
     (institutionName: string, bankName: string, isDemo: boolean) => {
-      setBankConnected({
-        accountType: accountTypeLabel,
-        bankName,
+      const payload: ConnectSuccessState = {
         institutionName,
+        bankName,
+        accountType: accountTypeLabel,
         isDemo,
-      });
-      navigate("/onboarding", {
-        replace: true,
-        state: {
-          bankConnected: true,
-          institutionName,
-          message: isDemo
-            ? `Demo connection saved for ${institutionName}. Tap Sync Now to load sample transactions.`
-            : `Connected to ${institutionName}. Tap Sync Now to import transactions from your bank.`,
-        },
-      });
+        linkedAccounts: selectedLinkedAccounts,
+      };
+      navigate("/onboarding/connect/success", { replace: true, state: payload });
     },
-    [navigate, accountTypeLabel]
+    [navigate, accountTypeLabel, selectedLinkedAccounts]
   );
+
+  const simulateConnecting = () =>
+    new Promise<void>((resolve) => {
+      setConnecting(true);
+      window.setTimeout(() => {
+        setConnecting(false);
+        resolve();
+      }, 1500);
+    });
 
   const handlePlaidToken = useCallback(
     async (publicToken: string) => {
       setSubmitting(true);
       setError(null);
       try {
+        await simulateConnecting();
         const result = await api.exchangePlaidPublicToken(publicToken, connectPayload);
-        returnToOnboarding(
+        goToSuccess(
           result.institution_name ?? selectedBankName,
           result.bank_name ?? selectedBankName,
           false
@@ -83,7 +107,7 @@ export function LinkBankPage() {
         setSubmitting(false);
       }
     },
-    [connectPayload, returnToOnboarding, selectedBankName]
+    [connectPayload, goToSuccess, selectedBankName]
   );
 
   const { openPlaidLink, loadingToken, opening } = usePlaidLinkFlow({
@@ -175,26 +199,37 @@ export function LinkBankPage() {
       setError("Enter your business name.");
       return;
     }
+    if (selectedAccountIds.length === 0) {
+      setError("Select at least one account to link.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
-      const result = await api.connectDemoBank({
+      await simulateConnecting();
+      await api.connectDemoBank({
         ...connectPayload,
         business_name: name,
       });
-      returnToOnboarding(
-        result.institution_name ?? `${name} — ${selectedBankName}`,
-        result.bank_name ?? selectedBankName,
-        true
-      );
+      goToSuccess(`${name} — ${selectedBankName}`, selectedBankName, true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to connect demo bank");
       setSubmitting(false);
     }
   };
 
+  const toggleAccount = (id: string) => {
+    setSelectedAccountIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   const handleContinue = async () => {
     setError(null);
+    if (selectedAccountIds.length === 0) {
+      setError("Select at least one account to link.");
+      return;
+    }
     if (plaidConfigured) {
       setSubmitting(true);
       await openPlaidLink();
@@ -203,7 +238,7 @@ export function LinkBankPage() {
     await handleDemoConnect();
   };
 
-  const busy = submitting || opening || loadingToken || banksLoading;
+  const busy = submitting || opening || loadingToken || banksLoading || connecting;
 
   if (alreadyLinked && !statusLoading) {
     return (
@@ -361,7 +396,37 @@ export function LinkBankPage() {
         </section>
 
         <section className="link-bank-section card">
-          <h2>3. {plaidConfigured ? "Secure sign-in" : "Business details (demo)"}</h2>
+          <h2>3. Select accounts to link</h2>
+          <p className="link-bank-section-desc">
+            Choose which accounts Flowcast should read. You can link checking, savings,
+            and credit card together.
+          </p>
+          <div className="linkable-accounts-list">
+            {availableAccounts.map((acct) => (
+              <label
+                key={acct.id}
+                className={`linkable-account-option${selectedAccountIds.includes(acct.id) ? " linkable-account-option--selected" : ""}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedAccountIds.includes(acct.id)}
+                  onChange={() => toggleAccount(acct.id)}
+                  disabled={busy}
+                />
+                <span className="linkable-account-info">
+                  <strong>{acct.label}</strong>
+                  <span>{acct.mask}</span>
+                </span>
+                <span className="linkable-account-balance">
+                  ${Math.abs(acct.balance).toLocaleString()}
+                </span>
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <section className="link-bank-section card">
+          <h2>4. {plaidConfigured ? "Secure sign-in" : "Business details (demo)"}</h2>
           {plaidConfigured ? (
             <p className="link-bank-section-desc">
               Connecting <strong>{selectedBankName}</strong> ({accountTypeLabel}). Plaid
@@ -389,6 +454,11 @@ export function LinkBankPage() {
         </section>
 
         <div className="link-bank-actions">
+          {connecting && (
+            <p className="connecting-status" role="status">
+              Connecting securely to {selectedBankName}…
+            </p>
+          )}
           <button
             type="button"
             className="btn btn-primary"
@@ -396,7 +466,9 @@ export function LinkBankPage() {
             onClick={handleContinue}
           >
             {busy
-              ? opening
+              ? connecting
+                ? "Connecting securely…"
+                : opening
                 ? "Opening Plaid…"
                 : loadingToken
                   ? "Preparing…"

@@ -1423,3 +1423,233 @@ table.data-table th {
   gap: 0.35rem;
   flex-wrap: wrap;
 }
+
+/* Connect success + account picker */
+.connect-success-card {
+  max-width: 520px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.connect-success-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--safe-bg);
+  color: var(--safe);
+  font-size: 1.75rem;
+  line-height: 56px;
+  margin: 0 auto 1rem;
+  font-weight: 700;
+}
+
+.connect-success-sub {
+  color: var(--text-muted);
+  margin-bottom: 1.25rem;
+}
+
+.connect-success-details {
+  text-align: left;
+  background: var(--bg-elevated);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.connect-success-details p {
+  margin: 0.35rem 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.connect-success-label {
+  color: var(--text-muted);
+}
+
+.connect-success-accounts-title {
+  font-size: 1rem;
+  font-family: inherit;
+  text-align: left;
+  margin: 0 0 0.75rem;
+}
+
+.connect-success-accounts {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  text-align: left;
+}
+
+.connect-success-accounts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.connect-success-mask {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.connect-success-balance {
+  color: var(--safe);
+  font-weight: 600;
+}
+
+.connect-success-balance.negative {
+  color: var(--critical);
+}
+
+.connect-success-next {
+  text-align: left;
+  margin-bottom: 1.25rem;
+  background: var(--accent-soft);
+}
+
+.connect-success-next h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.connect-success-next p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.connect-success-cta {
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
+
+.linkable-accounts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.linkable-account-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.linkable-account-option--selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.linkable-account-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.linkable-account-info span {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.linkable-account-balance {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.connecting-status {
+  width: 100%;
+  text-align: center;
+  color: var(--accent);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+/* Budget vs actual */
+.budget-vs-actual {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.budget-row-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.budget-row-pct--over {
+  color: var(--critical);
+}
+
+.budget-bar-track {
+  height: 8px;
+  background: var(--bg-elevated);
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  margin-bottom: 0.35rem;
+}
+
+.budget-bar-fill {
+  height: 100%;
+  background: var(--safe);
+  border-radius: 4px 0 0 4px;
+  transition: width 0.3s;
+}
+
+.budget-bar-fill--over {
+  background: var(--warning);
+}
+
+.budget-bar-over {
+  height: 100%;
+  background: var(--critical);
+}
+
+.budget-row-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.budget-budget-edit {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.budget-inline-input {
+  width: 80px;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.budget-edit-btn {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.scenario-comparison-table td,
+.scenario-comparison-table th {
+  font-size: 0.9rem;
+}

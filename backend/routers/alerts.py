@@ -3,10 +3,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from config import settings
 from database.connection import get_db
-from schemas import AlertsOut, WeeklyDigestOut
+from schemas import AlertsOut, WeeklyDigestOut, DigestSendRequest, DigestSendResponse
 from services.alerts_service import generate_cash_flow_alerts, persist_alerts
 from services.digest_service import build_weekly_digest
+from services.email_service import send_digest_email
 
 router = APIRouter(tags=["alerts"])
 
@@ -31,4 +33,18 @@ def digest_preview(
     db: Session = Depends(get_db),
 ):
     """Preview Monday-morning digest email content."""
-    return WeeklyDigestOut(**build_weekly_digest(db, account_id, threshold))
+    payload = build_weekly_digest(db, account_id, threshold)
+    payload["sendgrid_configured"] = settings.sendgrid_configured
+    return WeeklyDigestOut(**payload)
+
+
+@router.post("/alerts/{account_id}/digest-send", response_model=DigestSendResponse)
+def digest_send(
+    account_id: str,
+    body: DigestSendRequest,
+    db: Session = Depends(get_db),
+):
+    """Send weekly digest email via SendGrid."""
+    digest = build_weekly_digest(db, account_id, body.threshold)
+    result = send_digest_email(body.email.strip(), digest["subject"], digest["preview_text"])
+    return DigestSendResponse(**result)

@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
+from config import settings
 from services.alerts_service import generate_cash_flow_alerts
 from services.forecasting import generate_forecast
 from services.transaction_analytics import get_spending_breakdown
@@ -80,5 +81,9 @@ def build_weekly_digest(db: Session, account_id: str, threshold: Optional[float]
             else None
         ),
         "risk_message": next_risk,
-        "delivery_note": "Email delivery requires SendGrid — preview only in demo mode.",
+        "delivery_note": (
+            "SendGrid is configured — use Send digest to deliver this email."
+            if settings.sendgrid_configured
+            else "Email delivery requires SendGrid — add SENDGRID_API_KEY and SENDGRID_FROM_EMAIL to backend/.env"
+        ),
     }

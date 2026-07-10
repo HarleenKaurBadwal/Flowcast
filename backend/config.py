@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     plaid_env: str = "sandbox"
     plaid_country_codes: str = "CA"
 
+    sendgrid_api_key: str = ""
+    sendgrid_from_email: str = ""
+
     class Config:
         env_file = ".env"
 
@@ -24,6 +27,10 @@ class Settings(BaseSettings):
     @property
     def plaid_countries(self) -> list[str]:
         return [c.strip().upper() for c in self.plaid_country_codes.split(",") if c.strip()]
+
+    @property
+    def sendgrid_configured(self) -> bool:
+        return bool(self.sendgrid_api_key and self.sendgrid_from_email)
 
 
 settings = Settings()

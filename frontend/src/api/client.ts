@@ -174,6 +174,7 @@ export interface WeeklyDigest {
   forecast_30d_min?: number | null;
   risk_message?: string | null;
   delivery_note: string;
+  sendgrid_configured?: boolean;
 }
 
 export interface AccountCostRow {
@@ -286,6 +287,11 @@ export const api = {
       `/alerts/${accountId}/digest-preview${qs ? `?${qs}` : ""}`
     );
   },
+  sendDigest: (email: string, accountId = ACCOUNT_ID, threshold?: number) =>
+    request<{ sent: boolean; message: string }>(`/alerts/${accountId}/digest-send`, {
+      method: "POST",
+      body: JSON.stringify({ email, threshold }),
+    }),
   getApiCostSummary: (accountId = ACCOUNT_ID, days = 30) =>
     request<ApiCostSummary>(`/api-costs/summary?account_id=${accountId}&days=${days}`),
   getApiCostTimeline: (accountId = ACCOUNT_ID, days = 14) =>

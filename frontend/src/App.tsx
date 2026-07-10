@@ -10,6 +10,7 @@ import { AlertsPage } from "./pages/AlertsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { LinkBankPage } from "./pages/LinkBankPage";
+import { ConnectSuccessPage } from "./pages/ConnectSuccessPage";
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/onboarding/connect" element={<LinkBankPage />} />
+      <Route path="/onboarding/connect/success" element={<ConnectSuccessPage />} />
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/forecast" element={<ForecastPage />} />
