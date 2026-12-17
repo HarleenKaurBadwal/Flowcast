@@ -1,5 +1,7 @@
 # Flowcast
 
+🔗 **Live demo:** https://flowcast-coral.vercel.app (click "Try demo" for sample data; free hosting, so the first load can take about 50 seconds)
+
 Flowcast is a micro-business finance dashboard that combines **90-day cash flow forecasting** with **banking API cost optimization**. It helps small businesses predict balance dips, understand runway, and reduce unnecessary Plaid-style API spend.
 
 ## Features
